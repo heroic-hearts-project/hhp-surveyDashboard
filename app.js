@@ -75,7 +75,7 @@
     var h = '<section class="card"><h2>Before and after</h2><div class="sub">Share of the ' + B.meta.n_pairs + ' matched participants at or past the clinical cutoff.</div>';
     B.outcomes.forEach(function (o) {
       if (o.pos_pre == null) { h += '<div class="out"><h3>' + esc(o.label) + '</h3><div class="muted small">Not enough matched pairs to show.</div></div>'; return; }
-      var n = o.pairs, chips = o.better != null ? '<div class="chips"><span class="chip good">' + o.better + ' of ' + o.n_pos + ' improved below the cutoff</span></div>' : '';
+      var n = o.pairs, chips = o.better != null ? '<div class="chips"><span class="chip good">' + o.better + ' of ' + o.n_pos + (o.id === 'els' ? ' improved by 2 or more points' : ' improved below the cutoff') + '</span></div>' : '';
       h += '<div class="out"><h3>' + esc(o.label) + '</h3><div class="row"><span>Before</span><div class="track pre"><i style="width:' + o.pos_pre / n * 100 + '%"></i></div><b>' + pct(o.pos_pre / n) + '%</b></div>' +
         '<div class="row"><span>After</span><div class="track post"><i style="width:' + o.pos_post / n * 100 + '%"></i></div><b>' + pct(o.pos_post / n) + '%</b></div>' + chips + '</div>';
     });
@@ -154,7 +154,34 @@
     return h;
   }
 
-  var VIEWS = [['overview', 'Overview', vOverview], ['retreat', 'Retreat feedback', vRetreat], ['program', 'Preparation', vProgram], ['staff', 'Coaches & facilitators', vStaff], ['explorer', 'Survey explorer', vExplorer], ['safety', 'Safety & quality', vSafety]];
+
+  function vSymptoms() {
+    var Y = B.symptoms, tps = Y.timepoints, mc = B.meta.min_cell;
+    var POSL = { phq2: 'screening positive for depression', gad2: 'screening positive for anxiety', isi2: 'reporting significant insomnia', ptsd: 'screening positive for PTSD', els: 'reporting low enrichment in life' };
+    var h = '<div class="pagehead"><h1 style="font-size:32px">Signs & symptoms</h1><p>What veterans report when they arrive, and how it changes. Share of people at or past the screening cutoff for each measure. These are screening tools, not diagnoses.</p></div>';
+    // timeline coverage
+    var any = Y.measures[0].tp;
+    h += '<section class="card" style="margin-bottom:20px"><h2>Assessments collected</h2><div class="sub">Follow-up points appear here as data comes in. Groups smaller than ' + mc + ' are hidden.</div><div class="chips" style="margin-top:0">' +
+      tps.map(function (t) { var n = any[t.id].n; return '<span class="chip' + (n ? ' good' : '') + '">' + esc(t.label) + ': ' + (n ? n + ' assessments' : 'not enough yet') + '</span>'; }).join('') + '</div></section>';
+    // measure cards
+    h += '<div class="grid g2">' + Y.measures.map(function (m) {
+      var rows = tps.filter(function (t) { return m.tp[t.id].n; }).map(function (t) {
+        var x = m.tp[t.id], isPre = t.id === 'pre';
+        return '<div class="row" style="grid-template-columns:110px 1fr 90px"><span>' + esc(t.label) + '</span><div class="track ' + (isPre ? 'pre' : 'post') + '"><i style="width:' + x.pos / x.n * 100 + '%"></i></div><b style="color:var(--ink)">' + pct(x.pos / x.n) + '% <span class="small muted">n=' + x.n + '</span></b></div>';
+      }).join('');
+      var items = m.items.length ? '<h3 style="margin:18px 0 4px">Individual symptoms</h3><p class="small muted">' + (m.items[0].rule === 'yes' ? 'Share answering “Yes”' : 'Share bothered more than half the days or more') + '</p>' +
+        m.items.map(function (it) {
+          return '<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="font-size:13.5px">' + esc(it.label) + '</div>' + tps.filter(function (t) { return it.tp[t.id]; }).map(function (t) {
+            var c = it.tp[t.id]; return '<div class="row" style="grid-template-columns:110px 1fr 90px"><span>' + esc(t.label) + '</span><div class="track ' + (t.id === 'pre' ? 'pre' : 'post') + '">' + (c.hit == null ? '' : '<i style="width:' + c.hit / c.n * 100 + '%"></i>') + '</div><b style="color:var(--ink)">' + (c.hit == null ? '&lt;' + mc : pct(c.hit / c.n) + '%') + '</b></div>';
+          }).join('') + '</div>';
+        }).join('') : '';
+      return '<section class="card"><h2>' + esc(m.label) + '</h2><div class="sub">' + (m.dir === '>=' ? 'Score ' + m.cutoff + ' or higher' : 'Score ' + m.cutoff + ' or lower') + ' · share ' + POSL[m.id] + '</div>' + rows + items + '</section>';
+    }).join('') + outcomesCard() + '</div>';
+    h += '<p class="small muted" style="margin-top:16px">“Before” and “after” groups include everyone who completed each assessment, so they are not always the same people. The matched-pairs card follows the same individuals from before to after.</p>';
+    return h;
+  }
+
+  var VIEWS = [['overview', 'Overview', vOverview], ['symptoms', 'Signs & symptoms', vSymptoms], ['retreat', 'Retreat feedback', vRetreat], ['program', 'Preparation', vProgram], ['staff', 'Coaches & facilitators', vStaff], ['explorer', 'Survey explorer', vExplorer], ['safety', 'Safety & quality', vSafety]];
 
   /* ---- shell ---- */
   function render() {
