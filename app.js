@@ -189,7 +189,7 @@
     var cur = VIEWS.filter(function (v) { return v[0] === view; })[0] || VIEWS[0];
     doc.getElementById('nav').innerHTML = VIEWS.map(function (v) { return '<button data-v="' + v[0] + '"' + (v[0] === view ? ' aria-current="page"' : '') + '>' + v[1] + '</button>'; }).join('');
     doc.getElementById('main').innerHTML = cur[2]();
-    doc.getElementById('tag').textContent = B.meta.label;
+    doc.getElementById('tag').textContent = 'Beta Version';
     doc.getElementById('foot').textContent = 'Aggregated results only · cells under ' + B.meta.min_cell + ' hidden (' + B.meta.min_staff + ' for staff) · data as of ' + B.meta.generated + '.';
   }
   function bind() {
