@@ -1,5 +1,7 @@
 data_out/
 restricted/
+work/
 *.csv
 *.xlsx
+!pipeline/data_dictionary.xlsx
 passphrases*

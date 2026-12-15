@@ -1,0 +1,18 @@
+name: Test read of the Google Sheets
+# Manual only. Prints tab names, row counts and column NAMES. Never prints cell values.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  test-read:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install cryptography
+      - name: Read the five Sheets (headers and counts only)
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          HHP_SHEET_IDS: ${{ secrets.HHP_SHEET_IDS }}
+        run: python3 pipeline/sheets_reader.py --test

@@ -1,0 +1,45 @@
+name: Refresh dashboard data
+# Reads the five Sheets, cleans, counts, checks small-group hiding, encrypts, and commits data/bundle.enc.json.
+# Only the encrypted file is committed. Nothing row-level is printed or uploaded.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 8 * * *'   # nightly, 08:17 UTC (3:17 am US Eastern). Delete this block to run manually only.
+permissions:
+  contents: write
+concurrency: refresh
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: pip install cryptography pandas openpyxl
+      - name: Read the Sheets
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          HHP_SHEET_IDS: ${{ secrets.HHP_SHEET_IDS }}
+        run: python3 pipeline/sheets_reader.py --out work/raw
+      - name: Clean and normalize
+        # Output is limited to counts; row-level detail stays in work/ (never committed).
+        run: |
+          python3 -I pipeline/ingest.py --roster work/raw/roster_2025.csv work/raw/roster_2026.csv \
+            --rx work/raw/rx.csv --pe work/raw/pe.csv --ssm work/raw/ssm.csv --out work/data_out --asof "$(date -u +%F)" > work/ingest.log 2>&1 \
+            || { echo "ingest failed (log withheld: it can name rows)"; exit 1; }
+      - name: Build the summary bundle
+        run: python3 -I pipeline/build_bundle.py --data work/data_out --dict pipeline/data_dictionary.xlsx --site work/site/data --restricted work/restricted --asof "$(date -u +%F)"
+      - name: Check rendering and small-group hiding
+        run: node pipeline/test_bundle.js app.js work/site/data/bundle.json
+      - name: Encrypt with the existing data key
+        env:
+          HHP_DATA_KEY: ${{ secrets.HHP_DATA_KEY }}
+        run: node pipeline/reencrypt.js work/site/data/bundle.json data/bundle.enc.json work/new.enc.json
+      - name: Publish
+        run: |
+          cp work/new.enc.json data/bundle.enc.json
+          git config user.name "hhp-refresh"; git config user.email "hhp-refresh@users.noreply.github.com"
+          git add data/bundle.enc.json
+          git diff --cached --quiet && echo "no change" || { git commit -m "Refresh data $(date -u +%F)"; git push; }
